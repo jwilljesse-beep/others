@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<title>CØRENAIL Invoice Generator V2</title>
+<style>
+/* --- 全局設定 --- */
+body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #e0e0e0; margin: 0; padding: 20px; color: #4A3B32; }
+
+/* --- 輸入控制台 (不列印) --- */
+.control-panel { background-color: #fff; padding: 25px; max-width: 900px; margin: 0 auto 30px auto; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: 1px solid #ccc; }
+.control-panel h2 { margin-top: 0; color: #6D5E53; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 20px;}
+
+.section-title { font-size: 14px; font-weight: bold; color: #6D5E53; margin-top: 15px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+
+.input-group { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px; }
+
+.input-row { display: flex; flex-direction: column; }
+.input-row.full-width { grid-column: span 2; }
+
+label { font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #666; }
+input, select { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+
+textarea { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; font-family: inherit; resize: vertical; }
+
+/* 服務項目列表樣式 */
+.service-list-container { background-color: #f9f9f9; padding: 15px; border-radius: 6px; border: 1px solid #eee; margin-bottom: 15px; }
+.service-item-row { display: grid; grid-template-columns: 3fr 2fr 1fr 40px; gap: 10px; margin-bottom: 10px; align-items: end;}
+.btn-add { background-color: #8c7b70; color: white; border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-bottom: 10px;}
+.btn-remove { background-color: #cc5555; color: white; border: none; height: 34px; border-radius: 4px; cursor: pointer; }
+
+/* 金額結算區樣式 */
+.calc-section { background-color: #F5F1EE; padding: 15px; border-radius: 6px; }
+.calc-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.calc-row label { margin-bottom: 0; width: 150px; }
+.calc-row input { width: 120px; text-align: right; }
+.calc-row select { width: 60px; margin-right: 5px;}
+
+.btn-print { background-color: #6D5E53; color: white; border: none; padding: 12px 30px; cursor: pointer; font-size: 16px; border-radius: 4px; margin-top: 20px; width: 100%; }
+.btn-print:hover { background-color: #5a4d44; }
+.btn-auto { background-color: #A89F91; color: white; border: none; padding: 8px; cursor: pointer; font-size: 12px; border-radius: 4px; margin-top: 5px;}
+
+/* --- 單據預覽 (Invoice) --- */
+.invoice-container { max-width: 800px; margin: 0 auto; background-color: #F9F4F0; padding: 0; box-shadow: 0 0 15px rgba(0,0,0,0.05); min-height: 1000px; position: relative; }
+.invoice-padding { padding: 40px; }
+
+.header { text-align: center; background-color: #6D5E53; color: #fff; padding: 25px 0; margin-bottom: 30px; font-size: 38px; letter-spacing: 6px; font-family: 'Times New Roman', serif; }
+.invoice-title { font-family: 'Times New Roman', serif; font-size: 65px; margin: 0; font-weight: normal; line-height: 1; color: #4A3B32; }
+
+.info-section { display: flex; justify-content: space-between; margin-top: 40px; margin-bottom: 50px; }
+.info-left, .info-right { width: 48%; }
+.info-row { margin-bottom: 12px; font-size: 14px; display: flex; align-items: baseline; }
+
+.label-text { color: #888; width: 130px; display: inline-block; font-size: 13px; }
+
+/* ✅ 統一 value-text（包括 appointment date/time、footer 文字） */
+.value-text { font-weight: 500; font-size: 15px; color: #4A3B32; }
+
+/* 表格 */
+table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+th { text-align: left; text-transform: uppercase; font-size: 11px; letter-spacing: 2px; padding: 10px 10px; border-bottom: 2px solid #EAE0D5; color: #666; font-weight: bold; }
+td { padding: 15px 10px; background-color: #fff; font-size: 14px; border-bottom: 8px solid #F9F4F0; color: #333; vertical-align: middle; }
+
+/* 價格區域 */
+.total-section { display: flex; flex-direction: column; align-items: flex-end; margin-top: 30px; font-size: 14px; color: #555; }
+.total-table { width: 350px; border-collapse: collapse; }
+.total-table td { background-color: transparent; border-bottom: 1px solid #EAE0D5; padding: 8px 0; }
+.total-label { text-align: left; color: #888; }
+.total-value { text-align: right; font-weight: 500; color: #333; }
+
+.final-total-row td { border-bottom: none; border-top: 2px solid #6D5E53; padding-top: 15px; padding-bottom: 0; }
+.final-total-label { font-size: 16px; font-weight: bold; color: #4A3B32; letter-spacing: 1px; }
+.final-total-value { font-size: 20px; font-weight: bold; color: #4A3B32; }
+
+/* 備註顯示區 */
+.remarks-display { margin-top: 20px; font-size: 13px; color: #555; border-top: 1px dashed #D6CFC7; padding-top: 10px; }
+.remarks-display strong { text-transform: uppercase; letter-spacing: 1px; font-size: 12px; color: #4A3B32; }
+
+/* ✅ Footer：確保字體大小與 value-text 一致 */
+.footer { margin-top: 80px; border-top: 1px solid #D6CFC7; padding-top: 25px; line-height: 1.8; }
+.footer .value-text { font-weight: 500; font-size: 15px; color: #4A3B32; }
+
+@media print {
+body { background-color: white; padding: 0; }
+.control-panel { display: none !important; }
+.invoice-container { box-shadow: none; margin: 0; width: 100%; max-width: 100%; }
+@page { margin: 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="control-panel">
+<h2>🛠️ CØRENAIL 單據生成器 v2.0</h2>
+
+<div class="section-title">單據資料</div>
+
+<div class="input-group">
+<div class="input-row">
+<label>日期 (Appointment Date)</label>
+<div style="display:flex; gap:5px;">
+<input type="text" id="in_date" placeholder="DD-MM-YYYY" oninput="updateInvoice()">
+</div>
+</div>
+<div class="input-row">
+<label>時間 (Appointment Time)</label>
+<input type="text" id="in_time" placeholder="HH:MM" oninput="updateInvoice()">
+</div>
+</div>
+
+<div class="input-group">
+<div class="input-row">
+<label>單據編號 (Invoice No)</label>
+<div style="display:flex; gap:5px;">
+<input type="text" id="in_no" style="flex:1;">
+<button class="btn-auto" onclick="generateAutoID()">自動生成</button>
+</div>
+</div>
+</div>
+
+<div class="section-title">客戶資料</div>
+<div class="input-group">
+<div class="input-row"><label>客戶名稱 (Name)</label><input type="text" id="in_name" placeholder="Name" oninput="updateInvoice()"></div>
+<div class="input-row"><label>電話 (Phone)</label><input type="text" id="in_phone" placeholder="+852" oninput="updateInvoice()"></div>
+</div>
+<div class="input-group">
+<div class="input-row full-width"><label>Email</label><input type="text" id="in_email" placeholder="Optional" oninput="updateInvoice()"></div>
+</div>
+
+<div class="section-title">
+  服務項目 (Services)
+  <button class="btn-add" onclick="addServiceRow()">+ 新增服務</button>
+</div>
+<div id="service-input-container" class="service-list-container">
+</div>
+
+<div class="section-title">備註 (Remarks)</div>
+<div class="input-group">
+  <div class="input-row full-width">
+    <label>Remarks</label>
+    <textarea id="in_remarks" rows="3" placeholder="例如：指定款式、顏色偏好、特別安排等" oninput="updateInvoice()"></textarea>
+  </div>
+</div>
+
+<div class="section-title">金額結算 (Financials)</div>
+<div class="calc-section">
+<div class="calc-row">
+<label>項目小計 (Subtotal):</label>
+<span id="display_subtotal" style="font-weight:bold; margin-right:10px;">0.00</span>
+<input type="hidden" id="in_subtotal_hidden">
+</div>
+
+<div class="calc-row">
+<label>折扣 (Discount):</label>
+<div style="display:flex;">
+<select id="in_discount_type" onchange="calculateTotals()">
+<option value="amount">HKD ($)</option>
+<option value="percent">% (Off)</option>
+</select>
+<input type="number" id="in_discount_val" value="0" oninput="calculateTotals()">
+</div>
+</div>
+
+<div class="calc-row" style="border-top: 1px solid #ddd; padding-top:10px; margin-top:5px;">
+<label style="color:#4A3B32; font-size:14px;">總價 (Total Price):</label>
+<span id="display_total" style="font-weight:bold; font-size:16px; margin-right:10px; color:#4A3B32;">0.00</span>
+</div>
+
+<div class="calc-row" style="margin-top:10px;">
+  <label>已付訂金 (Deposit):</label>
+  <input type="number" id="in_deposit" value="0" oninput="calculateTotals()">
+  <input type="text" id="in_deposit_method" placeholder="付款方法 (Deposit)"
+         style="margin-left:10px; width:160px; text-align:left;" oninput="updateInvoice()">
+</div>
+
+<div class="calc-row">
+  <label>是次付款 (Payment):</label>
+  <input type="number" id="in_payment" value="0" oninput="calculateTotals()">
+  <input type="text" id="in_payment_method" placeholder="付款方法 (Payment)"
+         style="margin-left:10px; width:160px; text-align:left;" oninput="updateInvoice()">
+</div>
+
+<div class="calc-row" style="border-top: 1px solid #ddd; padding-top:10px; margin-top:5px;">
+<label style="color:#d9534f; font-size:14px;">尚欠餘額 (Balance):</label>
+<span id="display_balance" style="font-weight:bold; font-size:16px; margin-right:10px; color:#d9534f;">0.00</span>
+</div>
+</div>
+
+<button class="btn-print" onclick="window.print()">🖨️ 列印 / 儲存 PDF</button>
+</div>
+
+<div class="invoice-container">
+
+<div class="header">CØRENAIL</div>
+<div class="invoice-padding">
+
+<h1 class="invoice-title">Invoice</h1>
+
+<div class="info-section">
+<div class="info-left">
+<div class="info-row"><span class="label-text">Customer name:</span> <span class="value-text" id="out_name"></span></div>
+<div class="info-row"><span class="label-text">Email:</span> <span class="value-text" id="out_email"></span></div>
+<div class="info-row"><span class="label-text">Phone:</span> <span class="value-text" id="out_phone"></span></div>
+</div>
+<div class="info-right" style="text-align: right;">
+<div class="info-row" style="justify-content: flex-end;"><span class="label-text">Invoice no.:</span> <span class="value-text" id="out_no"></span></div>
+<div class="info-row" style="justify-content: flex-end;"><span class="label-text">Appointment date:</span> <span class="value-text" id="out_date"></span></div>
+<div class="info-row" style="justify-content: flex-end;"><span class="label-text">Appointment time:</span> <span class="value-text" id="out_time"></span></div>
+</div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th style="width: 45%;">ITEM/DESCRIPTION</th>
+<th style="text-align:center;">NAIL ARTIST</th>
+<th style="text-align:right;">PRICE (HKD)</th>
+</tr>
+</thead>
+<tbody id="invoice_table_body">
+
+</tbody>
+</table>
+
+<div class="total-section">
+<table class="total-table">
+<tr>
+<td class="total-label">Subtotal:</td>
+<td class="total-value">HK$ <span id="out_subtotal">0.00</span></td>
+</tr>
+<tr id="row_discount" style="display:none;">
+<td class="total-label">Discount:</td>
+<td class="total-value">- HK$ <span id="out_discount">0.00</span></td>
+</tr>
+<tr>
+<td class="total-label" style="font-weight:bold; color:#4A3B32;">Total Price:</td>
+<td class="total-value" style="font-weight:bold;">HK$ <span id="out_total">0.00</span></td>
+</tr>
+<tr><td colspan="2" style="height:10px;"></td></tr>
+<tr id="row_deposit" style="display:none;">
+<td class="total-label">Deposit Paid:</td>
+<td class="total-value" style="color:#666;">(HK$ <span id="out_deposit">0.00</span>)</td>
+</tr>
+<tr id="row_deposit_method" style="display:none;">
+  <td class="total-label">Deposit Method:</td>
+  <td class="total-value" style="color:#666;"><span id="out_deposit_method"></span></td>
+</tr>
+<tr id="row_payment" style="display:none;">
+<td class="total-label">Payment Received:</td>
+<td class="total-value" style="color:#666;">(HK$ <span id="out_payment">0.00</span>)</td>
+</tr>
+<tr id="row_payment_method" style="display:none;">
+  <td class="total-label">Payment Method:</td>
+  <td class="total-value" style="color:#666;"><span id="out_payment_method"></span></td>
+</tr>
+<tr class="final-total-row">
+<td class="final-total-label">BALANCE DUE:</td>
+<td class="final-total-value">HK$ <span id="out_balance">0.00</span></td>
+</tr>
+</table>
+</div>
+
+<div class="remarks-display">
+  <strong>REMARKS:</strong>
+  <div id="out_remarks" style="margin-top:5px; white-space:pre-wrap;"></div>
+</div>
+
+<!-- ✅ Footer：字體 style 完全沿用 value-text，確保大小一致 -->
+<div class="footer">
+  <div class="value-text">CØRENAIL NAIL SALON</div>
+  <div class="value-text">Phone: 9387 2062</div>
+  <div class="value-text">Address: 荔枝角永康街55號金百盛中心1806室</div>
+</div>
+
+</div>
+</div>
+
+<script>
+// 初始化
+window.onload = function() {
+  let today = new Date();
+  let dateStr = String(today.getDate()).padStart(2, '0') + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + today.getFullYear();
+  let timeStr = String(today.getHours()).padStart(2, '0') + ':' + String(today.getMinutes()).padStart(2, '0');
+
+  document.getElementById('in_date').value = dateStr;
+  document.getElementById('in_time').value = timeStr;
+  generateAutoID(); // 預設生成一個 ID
+  addServiceRow(); // 預設加一行
+  updateInvoice();
+  // 如由 Service Catalog 開啟，會自動灌入服務項目
+  tryImportFromHash();
+};
+
+// 自動生成 ID
+function generateAutoID() {
+  let today = new Date();
+  let datePart = String(today.getFullYear()) + String(today.getMonth() + 1).padStart(2, '0') + String(today.getDate()).padStart(2, '0');
+  let randomPart = Math.floor(1000 + Math.random() * 9000); // 4位隨機數
+  document.getElementById('in_no').value = "CN-" + datePart + "-" + randomPart;
+  updateInvoice();
+}
+
+// 動態新增服務行
+// ===== Artist dropdown options (統一用下拉) =====
+const ARTIST_OPTIONS = ["Nail Artist G", "Senior Nail Artist", "Chief Nail Artist"];
+
+function escapeHtml(str){
+  return String(str ?? "")
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#39;");
+}
+
+function buildArtistSelect(selected=""){
+  const opts = ['<option value="">(請選擇)</option>']
+    .concat(ARTIST_OPTIONS.map(v => `<option value="${escapeHtml(v)}"${v===selected?' selected':''}>${escapeHtml(v)}</option>`));
+  return `<select class="svc-artist" oninput="calculateTotals()">${opts.join("")}</select>`;
+}
+
+function addServiceRow() {
+  addServiceRowWithValues("", "Nail Artist G", 0);
+}
+
+function addServiceRowWithValues(desc="", artist="", price=0) {
+  const container = document.getElementById('service-input-container');
+  const rowId = 'service-row-' + Date.now() + '-' + Math.floor(Math.random()*1000);
+
+  const div = document.createElement('div');
+  div.className = 'service-item-row';
+  div.id = rowId;
+  div.innerHTML = `
+<div class="input-row">
+  <label>服務項目 (Item)</label>
+  <input type="text" class="svc-desc" placeholder="例如: Gel甲" value="${escapeHtml(desc)}" oninput="calculateTotals()">
+</div>
+<div class="input-row">
+  <label>美甲師 (Nail Artist)</label>
+  ${buildArtistSelect(artist)}
+</div>
+<div class="input-row">
+  <label>價格 (Price)</label>
+  <input type="number" class="svc-price" value="${Number(price)||0}" oninput="calculateTotals()">
+</div>
+<button class="btn-remove" onclick="removeServiceRow('${rowId}')">X</button>
+`;
+  container.appendChild(div);
+}
+
+// ===== Import items from Service Catalog via URL hash (#data=...) =====
+function decodePayload(b64){
+  const bin = atob(b64);
+  const utf8 = Array.prototype.map.call(bin, ch => '%' + ('00' + ch.charCodeAt(0).toString(16)).slice(-2)).join('');
+  const json = decodeURIComponent(utf8);
+  return JSON.parse(json);
+}
+
+function tryImportFromHash(){
+  const h = window.location.hash || "";
+  const m = h.match(/data=([^&]+)/);
+  if(!m) return false;
+
+  let payload;
+  try{
+    payload = decodePayload(m[1]);
+  }catch(e){
+    console.warn("Invalid payload", e);
+    return false;
+  }
+
+  if(!payload?.items?.length) return false;
+
+  // 清空原本服務行
+  document.getElementById('service-input-container').innerHTML = "";
+
+  payload.items.forEach(it=>{
+    addServiceRowWithValues(it.desc || "", it.artist || "", it.price || 0);
+  });
+
+  calculateTotals();
+  return true;
+}
+
+// 移除服務行
+function removeServiceRow(id) {
+  const row = document.getElementById(id);
+  if (row) {
+    row.remove();
+    calculateTotals();
+  }
+}
+
+// 主邏輯：更新所有資料
+function updateInvoice() {
+  document.getElementById('out_no').innerText = document.getElementById('in_no').value;
+  document.getElementById('out_date').innerText = document.getElementById('in_date').value;
+  document.getElementById('out_time').innerText = document.getElementById('in_time').value;
+  document.getElementById('out_name').innerText = document.getElementById('in_name').value;
+  document.getElementById('out_phone').innerText = document.getElementById('in_phone').value;
+
+  let email = document.getElementById('in_email').value;
+  document.getElementById('out_email').innerText = email ? email : "N/A";
+
+  // 同步備註到單據
+  let remarks = document.getElementById('in_remarks').value || "";
+  document.getElementById('out_remarks').innerText = remarks;
+
+  calculateTotals();
+}
+
+// 計算邏輯
+function calculateTotals() {
+  // 1. 收集所有服務項目並渲染到表格
+  const tableBody = document.getElementById('invoice_table_body');
+  tableBody.innerHTML = ""; // 清空舊的
+
+  const descs = document.querySelectorAll('.svc-desc');
+  const artists = document.querySelectorAll('.svc-artist');
+  const prices = document.querySelectorAll('.svc-price');
+
+  let subtotal = 0;
+
+  for (let i = 0; i < descs.length; i++) {
+    let desc = descs[i].value;
+    let artist = artists[i].value;
+    let price = parseFloat(prices[i].value) || 0;
+
+    subtotal += price;
+
+    if (desc || price > 0) {
+      let tr = document.createElement('tr');
+      tr.innerHTML = `
+<td>${desc}</td>
+<td style="text-align:center;">${artist}</td>
+<td style="text-align:right;">HK$ ${price.toFixed(2)}</td>
+`;
+      tableBody.appendChild(tr);
+    }
+  }
+
+  if (descs.length < 3) {
+    let tr = document.createElement('tr');
+    tr.innerHTML = `<td>&nbsp;</td><td></td><td></td>`;
+    tableBody.appendChild(tr);
+  }
+
+  // 2. 計算折扣
+  let discountType = document.getElementById('in_discount_type').value;
+  let discountVal = parseFloat(document.getElementById('in_discount_val').value) || 0;
+  let discountAmt = 0;
+
+  if (discountType === 'percent') {
+    discountAmt = subtotal * (discountVal / 100);
+  } else {
+    discountAmt = discountVal;
+  }
+
+  let totalPrice = subtotal - discountAmt;
+  if (totalPrice < 0) totalPrice = 0;
+
+  // 3. 計算餘額
+  let deposit = parseFloat(document.getElementById('in_deposit').value) || 0;
+  let payment = parseFloat(document.getElementById('in_payment').value) || 0;
+  let balance = totalPrice - deposit - payment;
+
+  // 4. 更新介面數字
+  document.getElementById('display_subtotal').innerText = subtotal.toFixed(2);
+  document.getElementById('display_total').innerText = totalPrice.toFixed(2);
+  document.getElementById('display_balance').innerText = balance.toFixed(2);
+
+  // 更新預覽區數字
+  document.getElementById('out_subtotal').innerText = subtotal.toFixed(2);
+  document.getElementById('out_total').innerText = totalPrice.toFixed(2);
+
+  document.getElementById('out_discount').innerText = discountAmt.toFixed(2);
+  document.getElementById('row_discount').style.display = discountAmt > 0 ? 'table-row' : 'none';
+
+  document.getElementById('out_deposit').innerText = deposit.toFixed(2);
+  document.getElementById('row_deposit').style.display = deposit > 0 ? 'table-row' : 'none';
+
+  document.getElementById('out_payment').innerText = payment.toFixed(2);
+  document.getElementById('row_payment').style.display = payment > 0 ? 'table-row' : 'none';
+
+  // 5. 付款方法顯示控制
+  let depositMethod = document.getElementById('in_deposit_method').value.trim();
+  let paymentMethod = document.getElementById('in_payment_method').value.trim();
+
+  document.getElementById('out_deposit_method').innerText = depositMethod;
+  document.getElementById('row_deposit_method').style.display = depositMethod ? 'table-row' : 'none';
+
+  document.getElementById('out_payment_method').innerText = paymentMethod;
+  document.getElementById('row_payment_method').style.display = paymentMethod ? 'table-row' : 'none';
+
+  document.getElementById('out_balance').innerText = balance.toFixed(2);
+}
+</script>
+</body>
+</html>
